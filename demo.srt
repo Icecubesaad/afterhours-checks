@@ -1,0 +1,27 @@
+1
+00:00:00,031 --> 00:00:07,404
+Before you leave for the night, a customer reports a rounding bug. Can the next engineer reproduce it?
+
+2
+00:00:07,984 --> 00:00:19,007
+Afterhours matches a GitHub issue to a reviewed test. Here, we're using a local sample. A subtotal of one dollar and half a cent should round up.
+
+3
+00:00:19,578 --> 00:00:29,396
+The agent runs the same case twice. Both attempts fail. It saves the inputs and the original results before checking a potential fix.
+
+4
+00:00:29,968 --> 00:00:36,606
+Reload the notebook and the checkpoint is still here. We can now resume from the exact same seed.
+
+5
+00:00:37,187 --> 00:00:44,790
+The corrected function passes. Compare the amounts, the proposed patch, and the order of events.
+
+6
+00:00:45,375 --> 00:00:54,738
+The agent can also run without the browser. Here are the results from two separate processes, with the original evidence preserved on disk.
+
+7
+00:00:55,312 --> 00:01:01,195
+Export a handoff for review. The engineer decides whether to apply the patch.

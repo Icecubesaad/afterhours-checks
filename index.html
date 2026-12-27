@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#E7E5F8">
+  <meta name="description" content="Afterhours keeps an overnight test check and shows what changed before morning.">
+  <title>Afterhours · Overnight check notebook</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#report">Skip to the check report</a>
+
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="#top" aria-label="Afterhours, back to the top">
+        <svg class="brand-mark" width="30" height="30" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+          <path d="M3 19.5h22" fill="none" stroke="#22283A" stroke-width="2" stroke-linecap="square"/>
+          <path d="M8 19.5a6 6 0 0 1 12 0Z" fill="#4740AB"/>
+          <circle cx="21.5" cy="8.5" r="2.2" fill="#A43D26"/>
+        </svg>
+        <span class="brand-name">Afterhours</span>
+        <span class="brand-note">overnight check notebook</span>
+      </a>
+      <p class="masthead-status" id="syncStatus" role="status" aria-live="polite">Opening the notebook…</p>
+    </div>
+  </header>
+
+  <main id="top" class="page">
+    <section class="ruler-section" aria-labelledby="rulerHeading">
+      <div class="ruler-heading">
+        <div>
+          <h1 id="rulerHeading">Pick up where the test failed.</h1>
+          <p class="ruler-intro">Reproduce a failure twice, save the checkpoint, then compare the corrected function when you return.</p>
+        </div>
+        <p class="clock-note"><span class="clock-key">Plan clock</span> Clock labels below are an illustrative overnight plan. Run durations and log times are measured on this device.</p>
+      </div>
+      <div class="ruler-scroll" id="rulerScroll" tabindex="-1">
+        <div class="ruler-track" id="timeline" role="group" aria-label="Overnight check timeline. Use Tab and Enter to open evidence for a marker."></div>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <aside class="queue" aria-labelledby="queueHeading">
+        <div class="queue-head">
+          <h2 id="queueHeading">Work queue</h2>
+          <span class="queue-count" id="queueCount">3 checks</span>
+        </div>
+        <p class="queue-hint">Pick a check. The report and patch change with it.</p>
+        <div class="queue-list" id="queueList" role="group" aria-label="Checks in this notebook"></div>
+        <div class="queue-foot">
+          <p class="queue-foot-title">Local only</p>
+          <p>Tests run in this page. Patches are shown, never applied or pushed.</p>
+        </div>
+      </aside>
+
+      <article class="report" id="report" aria-labelledby="reportTitle" tabindex="-1">
+        <div id="reportContent"></div>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-foot">
+    <p>Afterhours · independent entry for Fly.io Hack-mas. Sample issues are labelled; nothing here is a live GitHub record unless you load one through the connector.</p>
+  </footer>
+
+  <div class="sr-only" id="politeStatus" role="status" aria-live="polite"></div>
+  <div class="sr-only" id="assertiveStatus" role="alert" aria-live="assertive"></div>
+
+  <noscript>
+    <div class="noscript">Afterhours needs JavaScript to run local tests and save checkpoints. Enable JavaScript and reload this file.</div>
+  </noscript>
+
+  <script src="engine.js" defer></script>
+  <script src="fixtures.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

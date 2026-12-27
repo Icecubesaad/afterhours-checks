@@ -1,0 +1,13 @@
+{
+  "number": 412,
+  "title": "Checkout shows 1.00 for a 1.005 subtotal",
+  "state": "open",
+  "user": { "login": "sample-reporter" },
+  "labels": [{ "name": "bug" }, { "name": "checkout" }, { "name": "sample" }],
+  "body": "A cart with one 1.005 item is rounded to 1.00 at checkout. The order summary shows 1.01 before the final cent rounding step. Expected 1.01, received 1.00.\n\nLocal fixture. Not a live GitHub issue.",
+  "html_url": null,
+  "_fixture": {
+    "repository": "acme/storefront",
+    "provenance": "sample data written for Afterhours; never fetched from GitHub"
+  }
+}
