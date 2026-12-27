@@ -1488,3 +1488,10 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+.queue-batch{margin:14px 0}
+#runQueue{font:600 15px var(--ui);width:100%;padding:11px 12px;background:var(--ink);color:var(--paper);border:0;cursor:pointer}
+#runQueue:hover{background:var(--cobalt-dark)}
+#runQueue:disabled{opacity:.55;cursor:wait}
+#queueMeter{display:block;accent-color:var(--cobalt);height:8px;margin:12px 0 5px;width:100%}
+#queueNote{color:var(--ink-soft);font-size:13px;margin:0;min-height:21px;line-height:1.4}

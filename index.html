@@ -49,7 +49,11 @@
           <h2 id="queueHeading">Work queue</h2>
           <span class="queue-count" id="queueCount">3 checks</span>
         </div>
-        <p class="queue-hint">Pick a check. The report and patch change with it.</p>
+        <div class="queue-batch">
+          <button type="button" id="runQueue">Run all checks</button>
+          <progress id="queueMeter" aria-label="Checks completed"></progress>
+          <p id="queueNote" role="status"></p>
+        </div>
         <div class="queue-list" id="queueList" role="group" aria-label="Checks in this notebook"></div>
         <div class="queue-foot">
           <p class="queue-foot-title">Local only</p>

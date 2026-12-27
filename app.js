@@ -496,12 +496,13 @@
     ui.busy = false;
     ui.runningCaseId = null;
     ui.focusAfterRender = "#primaryAction";
-    state.selectedMarkers[caseId] = second.passed && first.passed ? "attempt-2" : "attempt-2";
+    state.selectedMarkers[caseId] = "attempt-2";
     renderAll();
     announce("Both original runs are saved at a checkpoint. Resume the check to run the corrected function.");
   }
 
   async function interruptCheck() {
+    batch=false;
     if (!ui.busy) return;
     const caseId = ui.runningCaseId;
     ui.runToken += 1;
@@ -1177,8 +1178,10 @@
   function renderAll() {
     renderTimeline();
     renderQueue();
+    renderBatch();
     renderReport();
     updateSyncStatus();
+    if (batch) ui.focusAfterRender=null;
     if (ui.focusAfterRender) {
       const selector = ui.focusAfterRender;
       ui.focusAfterRender = null;
@@ -1321,7 +1324,78 @@
     }
   });
 
-  /* ---------- Boot ---------- */
+let batch = false;
+  let queueMessage = "";
+  const runQueue = document.getElementById("runQueue");
+  const queueNote = document.getElementById("queueNote");
+  const queueMeter = document.getElementById("queueMeter");
+
+  function renderBatch(){
+    const done=CASE_IDS.filter(id=>recordForCase(id)?.stage==="complete");
+    const pending=CASE_IDS.some(id=>recordForCase(id)?.stage==="attempted" || recordForCase(id)?.stage==="sleeping");
+    runQueue.disabled=ui.busy && !batch;
+    runQueue.textContent=batch?"Pause queue":done.length===CASE_IDS.length?"Export all reports":pending||done.length?"Continue queue":"Run all checks";
+    queueMeter.max=CASE_IDS.length;
+    queueMeter.value=done.length;
+    const count=done.length+" of "+CASE_IDS.length+" complete";
+    const repeated=done.filter(id=>recordForCase(id).runs.original.every(run=>!run.passed)).length;
+    const passed=done.filter(id=>recordForCase(id).runs.corrected?.passed).length;
+    const report=done.length===CASE_IDS.length
+      ? repeated+" reproduced twice. "+passed+" of "+done.length+" corrected checks passed. No patches applied."
+      : queueMessage;
+    queueNote.textContent=count+". "+(batch?"Checking "+E.getCase(state.selectedCaseId).title+"…":report);
+  }
+
+  function exportBatch(){
+    const notes=CASE_IDS.map(id=>{
+      const r=recordForCase(id);
+      return E.handoffMarkdown(r,r.issue||issueForCase(id));
+    });
+    const a=document.createElement("a");
+    const url=URL.createObjectURL(new Blob([notes.join("\n\n---\n\n")],{type:"text/markdown;charset=utf-8"}));
+    a.href=url;
+    a.download="afterhours-queue.md";
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }
+
+  runQueue.addEventListener("click", async ()=>{
+    if(batch){
+      queueMessage="Paused. Continue when ready.";
+      await interruptCheck();
+      return;
+    }
+    if(ui.busy)return;
+    const pending=CASE_IDS.filter(id=>recordForCase(id)?.stage!=="complete");
+    if(!pending.length){exportBatch();return;}
+    batch=true;
+    queueMessage="";
+    try{
+      for(const id of pending){
+        if(!batch)break;
+        selectCase(id);
+        if(!recordForCase(id)) await startNewCheck();
+        if(!batch)break;
+        if(!recordForCase(id)){
+          queueMessage="Check the seed and try again.";
+          break;
+        }
+        if(recordForCase(id).stage==="attempted") await resumeCheck();
+        if(batch && recordForCase(id)?.stage==="sleeping") await resumeCheck();
+        if(!batch)break;
+        if(recordForCase(id)?.stage!=="complete"){
+          queueMessage="Review the interrupted check.";
+          break;
+        }
+      }
+      if(batch && CASE_IDS.every(id=>recordForCase(id)?.stage==="complete")) announce("The queue is ready for review.");
+    } finally {
+      batch=false;
+      renderBatch();
+      runQueue.focus({preventScroll:true});
+    }
+  });
+
 
   ui.issueForm = { repo: "acme/storefront", number: "412" };
   renderAll();
