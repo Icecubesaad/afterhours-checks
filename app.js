@@ -41,6 +41,8 @@
     saveWarning: "",
     serverMode: false,
     serviceChecked: false,
+    sweeping: false,
+    robustnessNotice: '',
     focusAfterRender: null
   };
 
@@ -451,6 +453,7 @@
     ui.runningCaseId = caseId;
     ui.copyStatus = "";
     ui.exportStatus = "";
+    ui.robustnessNotice = "";
     ui.focusAfterRender = "#primaryAction";
     renderAll();
     announce("Check started. Running the original function.");
@@ -1101,6 +1104,125 @@
       '</details>';
   }
 
+  function robustnessNextStep(sweep) {
+    if (sweep.correctedPassed < sweep.total) {
+      return 'The corrected function failed ' + (sweep.total - sweep.correctedPassed) + ' of ' + sweep.total + ' seeds. Review the patch before applying it.';
+    }
+    if (sweep.originalFailures.length) {
+      const seed = sweep.worst ? sweep.worst.seed : sweep.originalFailures[0];
+      return 'The corrected function passed all ' + sweep.total + ' seeds; the original failed ' + sweep.originalFailures.length + '. Try seed ' + seed + ' in the workbench, then apply the one-line patch only if it matches your code.';
+    }
+    return 'Both functions passed all ' + sweep.total + ' seeds. This sweep found no failure; do not apply the patch on the strength of this case.';
+  }
+
+  function sweepWorstHtml(sweep) {
+    let seed = null;
+    let original = null;
+    let corrected = null;
+    let label = 'Worst counterexample';
+    if (sweep.worst) {
+      seed = sweep.worst.seed;
+      original = sweep.worst.original;
+      corrected = sweep.worst.corrected;
+    } else if (sweep.correctedFailure) {
+      seed = sweep.correctedFailure.seed;
+      corrected = sweep.correctedFailure.run;
+      label = 'First failure found';
+    }
+    if (seed === null) {
+      return '<p class="sweep-clear">No original failure appeared in seeds ' + sweep.firstSeed + ' to ' + sweep.lastSeed + '. The saved seed remains the only failure evidence.</p>';
+    }
+    const restored = corrected.assertions[0];
+    const parts = [];
+    if (original) {
+      const a = original.assertions[0];
+      parts.push('Original: expected ' + issueValue(a) + ', received ' + receivedValue(a) + '.');
+    }
+    parts.push('Corrected: expected ' + issueValue(restored) + ', received ' + receivedValue(restored) + '.');
+    return '<div class="sweep-worst">' +
+      '<p class="sweep-worst-label">' + esc(label) + '</p>' +
+      '<p class="sweep-worst-title">Seed <code>' + esc(seed) + '</code>' + (original ? ': original fails, corrected passes.' : ': corrected fails.') + '</p>' +
+      '<p class="sweep-worst-detail">' + esc(parts.join(' ')) + '</p>' +
+      '<button class="text-button" type="button" data-action="trySeed" data-seed="' + esc(seed) + '">Try seed ' + esc(seed) + '</button>' +
+      '</div>';
+  }
+
+  function robustnessSectionHtml(definition, record) {
+    if (!record || record.stage !== 'complete') return '';
+    const sweep = record.robustness && record.robustness.ok ? record.robustness : null;
+    const busy = ui.busy || ui.sweeping;
+    const head = '<div class="section-head"><h3 id="robustnessHeading">Check beyond this seed</h3><p class="section-note">32 deterministic seeds, 0 to 31. Same local engine. No network call.</p></div>';
+    if (!sweep) {
+      return '<section class="section robustness" id="robustness" aria-labelledby="robustnessHeading">' + head +
+        '<div class="sweep-intro">' +
+        '<p><strong>The completed check used seed ' + esc(record.seed) + '.</strong> One seed does not show that the fix holds elsewhere. Run seeds ' + 0 + ' to ' + 31 + ' through the same local engine, for the original and corrected functions.</p>' +
+        '<button class="secondary-button" type="button" data-action="runRobustness"' + (busy ? ' disabled' : '') + '>' + (ui.sweeping ? 'Checking seeds…' : 'Check 32 seeds') + '</button>' +
+        '</div>' +
+        (ui.robustnessNotice ? '<p class="sweep-notice" id="robustnessNotice" role="status">' + esc(ui.robustnessNotice) + '</p>' : '') +
+        '</section>';
+    }
+    const originalCount = sweep.originalPassed + ' / ' + sweep.total;
+    const correctedCount = sweep.correctedPassed + ' / ' + sweep.total;
+    const failedOriginal = sweep.originalPassed < sweep.total;
+    const failedCorrected = sweep.correctedPassed < sweep.total;
+    return '<section class="section robustness" id="robustness" aria-labelledby="robustnessHeading">' + head +
+      '<div class="sweep-counts" role="group" aria-label="Pass counts for seeds ' + sweep.firstSeed + ' to ' + sweep.lastSeed + '">' +
+      '<div class="sweep-count ' + (failedOriginal ? 'is-bad' : 'is-good') + '"><span class="sweep-count-label">Original function</span><strong>' + esc(originalCount) + '</strong><span class="sweep-count-unit">passed</span></div>' +
+      '<div class="sweep-count ' + (failedCorrected ? 'is-bad' : 'is-good') + '"><span class="sweep-count-label">Corrected function</span><strong>' + esc(correctedCount) + '</strong><span class="sweep-count-unit">passed</span></div>' +
+      '</div>' +
+      sweepWorstHtml(sweep) +
+      '<p class="sweep-next"><strong>Next step.</strong> ' + esc(robustnessNextStep(sweep)) + '</p>' +
+      '<div class="sweep-foot">' +
+      '<p class="sweep-measured">Ran ' + esc(sweep.total) + ' seeds for both functions. Measured ' + esc(E.formatDuration(sweep.durationMs)) + ' at ' + esc(localTime(sweep.ranAt)) + '. The completed run above is unchanged.</p>' +
+      '<button class="secondary-button" type="button" data-action="runRobustness"' + (busy ? ' disabled' : '') + '>' + (ui.sweeping ? 'Checking seeds…' : 'Check again') + '</button>' +
+      '</div>' +
+      (ui.robustnessNotice ? '<p class="sweep-notice" id="robustnessNotice" role="status">' + esc(ui.robustnessNotice) + '</p>' : '') +
+      '</section>';
+  }
+
+  async function runRobustnessCheck() {
+    if (ui.busy || ui.sweeping) return;
+    const caseId = state.selectedCaseId;
+    const record = recordForCase(caseId);
+    if (!record || record.stage !== 'complete') return;
+    ui.sweeping = true;
+    ui.robustnessNotice = '';
+    renderReport();
+    const sweep = E.runRobustness(caseId);
+    ui.sweeping = false;
+    if (!sweep.ok) {
+      ui.robustnessNotice = 'The sweep did not run: ' + sweep.error;
+      renderReport();
+      announce(ui.robustnessNotice, true);
+      return;
+    }
+    record.robustness = sweep;
+    addEvent(record, 'Multi-seed check', 'Seeds ' + sweep.firstSeed + '–' + sweep.lastSeed + ': original passed ' + sweep.originalPassed + ' of ' + sweep.total + ', corrected passed ' + sweep.correctedPassed + ' of ' + sweep.total + '.' + (sweep.worst ? ' Worst seed ' + sweep.worst.seed + '.' : ''));
+    await checkpointRecord(record);
+    renderReport();
+    announce('Multi-seed check finished. Original passed ' + sweep.originalPassed + ' of ' + sweep.total + '. Corrected passed ' + sweep.correctedPassed + ' of ' + sweep.total + '.');
+  }
+
+  function tryRobustnessSeed(seed) {
+    const caseId = state.selectedCaseId;
+    const record = recordForCase(caseId);
+    const sweep = record && record.robustness && record.robustness.ok ? record.robustness : null;
+    if (!sweep || !Number.isInteger(seed) || seed < sweep.firstSeed || seed > sweep.lastSeed) return;
+    state.seedInputs[caseId] = String(seed);
+    delete state.seedErrors[caseId];
+    ui.robustnessNotice = 'Seed ' + seed + ' is in the seed field. The completed check and sweep above are unchanged. Choose “Run this seed” to start a fresh check.';
+    saveState();
+    renderReport();
+    window.requestAnimationFrame(function () {
+      const input = document.getElementById('seedInput');
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    });
+    announce('Seed ' + seed + ' placed in the workbench. The saved evidence is unchanged until you run it.', false);
+  }
+
   function actionFor(definition, record, seedDirty) {
     if (ui.busy) {
       return { key: "stopCheck", label: "Stop check", hint: "Stops before the next saved step. A checkpoint already written is kept.", stop: true };
@@ -1115,7 +1237,7 @@
       return { key: "resumeCheck", label: "Resume check", hint: "Wakes the checkpoint and runs the corrected function with the same seed.", stop: false };
     }
     if (seedDirty) {
-      return { key: "runCheck", label: "Run again", hint: "The seed changed. This replaces the saved result with a new check.", stop: false };
+      return { key: "runCheck", label: "Run this seed", hint: "Starts a fresh check with the seed above. The saved check and sweep stay in place until you press this.", stop: false };
     }
     return { key: "exportHandoff", label: "Export handoff", hint: "Downloads a Markdown handoff with expected and received values, the patch, and the log.", stop: false };
   }
@@ -1158,6 +1280,7 @@
       '</div>' +
       '</div>' +
       evidenceBlock(definition, record, markerId, evidence) +
+      robustnessSectionHtml(definition, record) +
       patchSection(definition, record) +
       logSection(record) +
       (record ? '<div class="text-actions">' +
@@ -1207,6 +1330,7 @@
     ui.issueMessage = null;
     ui.copyStatus = "";
     ui.exportStatus = "";
+    ui.robustnessNotice = "";
     if (options && options.focus) ui.focusAfterRender = '.case-button[data-case="' + caseId + '"]';
     renderAll();
     if (options && options.scroll) {
@@ -1276,6 +1400,8 @@
     else if (action === "loadSample") loadSampleIssue();
     else if (action === "retryIssue") readGithubIssue();
     else if (action === "checkConnector") checkConnectorAgain();
+    else if (action === "runRobustness") runRobustnessCheck();
+    else if (action === "trySeed") tryRobustnessSeed(Number(button.getAttribute("data-seed")));
   });
 
   async function checkConnectorAgain() {

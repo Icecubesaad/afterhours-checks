@@ -254,6 +254,64 @@
     };
   }
 
+  function runRobustness(caseId) {
+    const definition = getCase(caseId);
+    if (!definition) {
+      return { ok: false, error: "Unknown case. Pick one of the three local cases." };
+    }
+    const total = 32;
+    const started = now();
+    const originalFailures = [];
+    const correctedFailures = [];
+    let originalPassed = 0;
+    let correctedPassed = 0;
+    let worst = null;
+    let correctedFailure = null;
+
+    for (let seed = 0; seed < total; seed += 1) {
+      const original = runCheck(caseId, "buggy", seed);
+      const corrected = runCheck(caseId, "fixed", seed);
+      if (!original.ok || !corrected.ok) {
+        return { ok: false, error: (original.ok ? corrected : original).error };
+      }
+      if (original.passed) originalPassed += 1;
+      else originalFailures.push(seed);
+      if (corrected.passed) correctedPassed += 1;
+      else correctedFailures.push(seed);
+
+      if (!original.passed && corrected.passed && !worst) {
+        worst = { seed: seed, original: original, corrected: corrected };
+      }
+      if (!corrected.passed && !correctedFailure) {
+        correctedFailure = { seed: seed, run: corrected };
+      }
+    }
+
+    if (!worst && originalFailures.length) {
+      const seed = originalFailures[0];
+      const original = runCheck(caseId, "buggy", seed);
+      const corrected = runCheck(caseId, "fixed", seed);
+      if (original.ok && corrected.ok) worst = { seed: seed, original: original, corrected: corrected };
+    }
+
+    const elapsed = now() - started;
+    return {
+      ok: true,
+      caseId: definition.id,
+      total: total,
+      firstSeed: 0,
+      lastSeed: total - 1,
+      originalPassed: originalPassed,
+      correctedPassed: correctedPassed,
+      originalFailures: originalFailures,
+      correctedFailures: correctedFailures,
+      worst: worst,
+      correctedFailure: correctedFailure,
+      durationMs: Math.max(0, Math.round(elapsed * 1000) / 1000),
+      ranAt: new Date().toISOString()
+    };
+  }
+
   function buildPatch(caseId, originalPassed) {
     const definition = getCase(caseId);
     if (!definition) return "";
@@ -377,6 +435,23 @@
           " (" + assertion.input + "). Measured " + formatDuration(run.durationMs) + ".");
       });
     });
+    if (record.robustness && record.robustness.ok) {
+      const sweep = record.robustness;
+      lines.push("");
+      lines.push("## Multi-seed check");
+      lines.push("");
+      lines.push("- Seeds tested: " + sweep.firstSeed + " to " + sweep.lastSeed + " (" + sweep.total + " seeds, run with the same local engine).");
+      lines.push("- Original function: " + sweep.originalPassed + " of " + sweep.total + " passed.");
+      lines.push("- Corrected function: " + sweep.correctedPassed + " of " + sweep.total + " passed.");
+      if (sweep.worst) {
+        const a = sweep.worst.original.assertions[0];
+        const b = sweep.worst.corrected.assertions[0];
+        lines.push("- Worst counterexample: seed " + sweep.worst.seed + ". Original expected " + displayValue(a.expected, a.display) + ", received " + displayValue(a.received, a.display) + ". Corrected expected " + displayValue(b.expected, b.display) + ", received " + displayValue(b.received, b.display) + ".");
+      } else {
+        lines.push("- Worst counterexample: none found in this bounded sweep.");
+      }
+      lines.push("- Measured sweep time: " + formatDuration(sweep.durationMs) + " on this device.");
+    }
     lines.push("");
     lines.push("## Proposed patch");
     lines.push("");
@@ -432,6 +507,7 @@
     getCase: getCase,
     parseSeed: parseSeed,
     runCheck: runCheck,
+    runRobustness: runRobustness,
     buildPatch: buildPatch,
     timelineMarkers: timelineMarkers,
     handoffMarkdown: handoffMarkdown,
